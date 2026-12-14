@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>输入统计 · Rime</title>
+<style>
+/* Material Symbols Rounded, Google, Apache-2.0. See chart_ui/LICENSE-Material-Symbols.txt */
+@font-face{font-family:"Material Symbols Rounded";src:url(data:font/woff2;base64,@@FONT@@) format("woff2")}
+@@CSS@@
+</style></head>
+<body><main class="wrap">
+<header><div class="brand"><i aria-hidden="true">analytics</i></div><h1 id="ttl" title="设置">输入统计</h1>
+<time>生成于 @@GENERATED@@</time>
+<button id="setOpen" class="icon" title="设置" aria-label="设置" aria-haspopup="dialog"><i aria-hidden="true">settings</i></button></header>
+<div class="cards">@@CARDS@@</div>
+<div class="tabs">
+<input type="radio" name="scale" id="s-dagg" checked>
+<input type="radio" name="scale" id="s-min">
+<div class="tabbar"><label for="s-dagg"><i aria-hidden="true">calendar_month</i>按天聚合</label><label for="s-min"><i aria-hidden="true">schedule</i>按分钟聚合</label></div>
+<div class="pane pane-dagg">
+  <div class="chartcard">
+    <div class="minctl">
+      <label for="dInput">组距</label>
+      <input id="dInput" class="bm-input" type="number" min="1" max="365" step="1" value="1">
+      天 <button id="dApply" class="bkt"><i aria-hidden="true">show_chart</i>绘图</button>
+      <span id="dHint" class="minctl-hint"></span>
+      <span class="peaks" id="dDensityLabel"></span>
+    </div>
+    <div class="minwrap">
+      <div class="scroll" id="dScroll">@@DAY@@</div>
+      <div class="yax yax-l" id="yaxL2"></div><div class="yax yax-r" id="yaxR2"></div>
+
+    </div>
+  </div>
+  <div class="opts">
+    <label class="chk"><input type="checkbox" id="dAvgChk" title="按当前显示的数据计算平均值">平均线</label>
+    <label class="chk"><input type="checkbox" id="dWdChk" checked>星期底色</label>
+    <span class="chk thr">隐藏 <input id="dThresh" class="thr-in" type="number" min="-1" step="1" value="0" aria-label="隐藏阈值" title="-1 显示全部，0 隐藏零值"> 及以下的
+      <button id="dThMetric" class="thr-btn" data-metric="words" title="点击切换字数与按键次数">上屏字数</button>
+      <span id="dThHint" class="minctl-hint"></span>
+    </span>
+  </div>
+</div>
+<div class="pane pane-min">
+  <div class="chartcard">
+    <div class="minctl">
+      <label for="bmInput">组距</label>
+      <input id="bmInput" class="bm-input" type="number" min="1" max="1440" step="1" value="1">
+      分钟 <button id="bmApply" class="bkt"><i aria-hidden="true">show_chart</i>绘图</button>
+      <span id="bmHint" class="minctl-hint"></span>
+      <span class="peaks" id="minDensityLabel"></span>
+    </div>
+    <div class="minwrap">
+      <div class="scroll" id="minScroll">@@MINUTE@@</div>
+      <div class="yax yax-l" id="yaxL"></div><div class="yax yax-r" id="yaxR"></div>
+      <div class="datefix" id="dateFix"></div>
+    </div>
+  </div>
+  <div class="opts">
+    <label class="chk"><input type="checkbox" id="mAvgChk" title="按当前显示的数据计算平均值">平均线</label>
+    <label class="chk"><input type="checkbox" id="mWdChk" checked>星期底色</label>
+    <span class="chk thr">隐藏 <input id="minThresh" class="thr-in" type="number" min="-1" step="1" value="0" aria-label="隐藏阈值" title="-1 显示全部，0 隐藏零值"> 及以下的
+      <button id="minThMetric" class="thr-btn" data-metric="words" title="点击切换字数与按键次数">上屏字数</button>
+      <span id="minThHint" class="minctl-hint"></span>
+    </span>
+  </div>
+</div>
+</div>
+<div class="histsec">
+<div class="minctl"><h2><i aria-hidden="true">bar_chart</i>频数分布</h2><label for="hBin">组距</label>
+<input id="hBin" class="bm-input" type="number" min="1" step="1" value="1">
+<button id="hApply" class="bkt"><i aria-hidden="true">bar_chart</i>绘图</button></div>
+<div class="hist-scroll"><svg id="hsvg" class="chart"></svg></div>
+</div>
+<details id="daily"><summary><i aria-hidden="true">table_rows</i>每日明细数据<span>@@COUNT@@ 天</span><i aria-hidden="true">expand_more</i></summary>
+<table><thead><tr><th>日期</th><th>上屏字数</th><th>按键次数</th></tr></thead>
+<tbody>@@ROWS@@</tbody></table></details>
+<footer>运行 <code>查看每日统计.bat</code> 更新统计。折线图与直方图基于分钟记录，早期记录可能不完整。<br>
+统计起始时间　@@START@@<br>日汇总文件　@@SUMMARY@@<br>分钟级原始文件夹　@@RAW@@（每月一个 txt）</footer>
+<div id="tt" class="tooltip"></div>
+<div id="klPanel" class="klpanel" role="dialog" aria-label="按键明细">
+<div class="klpanel-hd" id="klPanelHd" title="拖动可移动面板位置"><i aria-hidden="true">keyboard</i><span id="klPanelTitle">按键明细</span>
+<button id="klPanelClose" class="icon" aria-label="关闭明细"><i aria-hidden="true">close</i></button></div>
+<div class="klpanel-bd" id="klPanelBody"></div><div class="klpanel-rz" id="klPanelRz" title="拖动可调整面板长宽"><i aria-hidden="true">drag_handle</i></div></div>
+</main>
+<dialog id="setPanel" class="setpanel" aria-labelledby="setTitle">
+<form id="preferences" autocomplete="off">
+<div class="set-hd"><h2 id="setTitle"><i aria-hidden="true">settings</i>设置</h2>
+<button type="button" id="setClose" class="icon" aria-label="关闭设置"><i aria-hidden="true">close</i></button></div>
+<div class="set-bd">
+<div class="intro">保存后立即应用，并写入本机的 settings.yaml。<button type="button" id="capture"><i aria-hidden="true">tune</i>使用当前图表值</button></div>
+<section><h3><i aria-hidden="true">monitoring</i>打开时显示</h3>
+<div class="settings-grid">
+<label>默认视图<select name="view"><option value="day">按天聚合</option><option value="minute">按分钟聚合</option></select></label>
+<label>直方图组距<input type="number" required id="histogram_width" name="histogram_width" min="0" max="9007199254740991" value="0"></label></div>
+<p>直方图组距填 0 自动调整，最多显示 120 组。</p>
+<div class="checks"><label class="chk"><input type="checkbox" name="average" id="average">平均线</label><label class="chk"><input type="checkbox" name="weekday" id="weekday" checked>星期底色</label><label class="chk"><input type="checkbox" name="details_open" id="details_open">展开每日明细</label></div>
+</section>
+<div class="settings-grid"><section><h3><i aria-hidden="true">calendar_today</i>按天聚合</h3>
+<label>组距（天）<input type="number" required id="day_width" name="day_width" min="1" max="365" value="1"></label>
+<label>筛选指标<select name="day_metric"><option value="words">上屏字数</option><option value="keys">按键次数</option></select></label>
+<label>字数阈值<input type="number" required id="day_words" name="day_words" min="-1" max="9007199254740991" value="0"></label><label>按键阈值<input type="number" required id="day_keys" name="day_keys" min="-1" max="9007199254740991" value="0"></label></section><section><h3><i aria-hidden="true">schedule</i>按分钟聚合</h3>
+<label>组距（分钟）<input type="number" required id="minute_width" name="minute_width" min="1" max="1440" value="1"></label>
+<label>筛选指标<select name="minute_metric"><option value="words">上屏字数</option><option value="keys">按键次数</option></select></label>
+<label>字数阈值<input type="number" required id="minute_words" name="minute_words" min="-1" max="9007199254740991" value="0"></label><label>按键阈值<input type="number" required id="minute_keys" name="minute_keys" min="-1" max="9007199254740991" value="0"></label></section></div>
+<p>隐藏小于或等于所选指标阈值的数据。填 -1 显示全部，填 0 隐藏零值。</p>
+<section><h3><i aria-hidden="true">mouse</i>滚轮增量</h3>
+<div class="wheel"><label>折线图组距<input type="number" required id="cfgBw" name="width_step" min="1" max="9007199254740991" value="10"></label><label class="chk"><input type="checkbox" name="width_auto" id="cfgBwAuto">自适应</label></div>
+<div class="wheel"><label>隐藏阈值<input type="number" required id="cfgThr" name="threshold_step" min="1" max="9007199254740991" value="10"></label><label class="chk"><input type="checkbox" name="threshold_auto" id="cfgThrAuto" checked>自适应</label></div>
+<div class="wheel"><label>直方图组距<input type="number" required id="cfgHist" name="histogram_step" min="1" max="9007199254740991" value="10"></label><label class="chk"><input type="checkbox" name="histogram_auto" id="cfgHistAuto">自适应</label></div>
+</section>
+<section><h3><i aria-hidden="true">swap_vert</i>点击纵轴顶端刻度</h3>
+<div class="checks"><label class="chk"><input type="radio" name="axis_top" id="cfgYHalf" value="half" checked>移至一半高度</label>
+<label class="chk"><input type="radio" name="axis_top" id="cfgYStep" value="step">下移一格</label></div></section>
+<section><h3><i aria-hidden="true">keyboard</i>输入记录</h3><label class="chk"><input type="checkbox" name="keylog_timestamp" id="keylog_timestamp" checked>记录按键时间戳</label>
+<p>此项会影响后续记录，约 5 秒内生效。已有数据保留。</p></section>
+</div>
+<div class="set-actions"><div id="message" role="status"></div>
+<button type="button" id="reset"><i aria-hidden="true">restart_alt</i>恢复默认</button>
+<button type="button" id="cancel">取消</button><button id="save" class="bkt"><i aria-hidden="true">save</i>保存设置</button></div>
+</form>
+</dialog>
+<div id="toast" role="status"></div>
+<script>window.WEEKDAY=@@WEEKDAY@@;</script>
+<script>window.WEEKDAY_COLORS=@@COLORS@@;</script>
+<script>window.MIN_RAW=@@MIN_RAW@@;</script>
+<script>window.CHART_CONFIG="@@CONFIG@@";window.CHART_TOKEN="@@TOKEN@@";</script>
+<script>@@SCRIPT@@</script>
+</body></html>

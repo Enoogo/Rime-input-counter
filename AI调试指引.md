@@ -9,8 +9,10 @@
 
 | 文件 | 说明 |
 | --- | --- |
-| `plot_input_count.py` | **主生成器（Python）**：样式在 `CSS` 常量、页面 JS 在 `CHART_JS` 常量、页面骨架在 `build_html()` |
-| `chart_powershell.ps1` | **备用生成器（PowerShell）**：`$CSS` / `$CHART_JS` here-string + 后半段 HTML 拼装。**必须与 Python 版同步改**（两份 CSS/JS 一字不差） |
+| `plot_input_count.py` | Python 主生成器。用 `--read-only` 跳过旧数据迁移 |
+| `chart_powershell.ps1` | PowerShell 备用生成器，保留 UTF-8 BOM |
+| `chart_ui/` | 两个生成器共用 template.html、style.css、chart.js、settings.js 和离线图标字体 |
+| `chart_settings.py` | 设置服务，仅读写本机配置。用 `python -m unittest test_chart_settings` 验证 |
 | `input_count_chart.html` | **生成物**（两个生成器的输出），绝不手改；改完生成器重新生成即可 |
 | `_smoke2.js` | Node 冒烟/回归测试（DOM 桩，不需浏览器）。改了 CSS/JS/HTML 结构就往里加检查 |
 | `_smoke_lua.py` | `lua\keylog.lua` 的回归测试（跑在真实 rime.dll 的 Lua 里）。没改 lua 不用跑 |
@@ -48,7 +50,7 @@ $t = [System.IO.File]::ReadAllText($p, [System.Text.UTF8Encoding]::new($false))
 ```powershell
 cd D:\MiniPrograms\RimeData\Rime-input-count
 # ① Python 生成器产物
-& D:\MiniPrograms\Python3117\python.exe plot_input_count.py
+& D:\MiniPrograms\Python3117\python.exe plot_input_count.py --read-only
 & D:\MiniPrograms\nodejs\node.exe _smoke2.js input_count_chart.html
 # ② PowerShell 备用生成器产物（验证两生成器同步）
 powershell -NoProfile -ExecutionPolicy Bypass -File chart_powershell.ps1 -OutputPath _ps_check.html
@@ -105,20 +107,20 @@ Expand-Archive "$env:TEMP\py.zip" -DestinationPath "$env:TEMP\py311" -Force
 | 要改的东西 | 位置 |
 | --- | --- |
 | 「隐藏 x 及以下的[上屏字数/按键次数]」短语 | `build_html()` 里搜 `thr-btn` / `dThMetric` / `minThMetric`（PowerShell 版搜同名 id） |
-| 指标按钮切换逻辑 | `CHART_JS` 里 `metricOf` / `bindMetric` |
+| 指标按钮切换逻辑 | `chart_ui/chart.js` 里 `metricOf` / `bindMetric` |
 | 隐藏过滤逻辑（按所选指标） | `renderChart` 里搜 `pts[i][midx] > th` |
 | 滚轮步长（相邻数值差+1、滚一次至少隐藏/显示一个数据） | `wheelTh` + `bindThWheel`；「当前最小显示值/最大隐藏值」就在这两个函数里 |
 | 阈值上下箭头（±1 精细调节，刻意保留） | 原生 number input 的 spinner（CSS `.thr-in::-webkit-inner-spin-button`），别动 |
-| 按键明细面板右下角手柄斜线 | CSS `.klpanel-rz`（`linear-gradient(135deg, ...)` = 斜线顺时针转 90° 后的方向） |
+| 按键明细面板右下角手柄斜线 | CSS `.klpanel-rz`（Material Symbols 的 drag_handle） |
 | 滚动条不被手柄遮挡 | CSS `.klpanel-bd` 的 `margin-bottom: 18px`（滚动条整体位于手柄上方） |
 | 重复渲染短路（性能） | `renderChart` 开头的 `LASTSIG` 签名——**新增任何影响渲染的参数（如指标）务必加进签名**，否则切参数不重绘 |
-| 悬停提示框 | `CHART_JS` 里 `show`/`move`（`#tt`） |
+| 悬停提示框 | `chart_ui/chart.js` 里 `show`/`move`（`#tt`） |
 | 单击看按键 / 双击开副本 | `klShowKeys` / `klOpenCopy` + `keylog_helper.py` 的 `/keys`、`/open` |
 
 ## 六、老坑备忘
 
 1. `chart_powershell.ps1` 的 UTF-BOM（见第一节）——最常踩。
-2. 两个生成器的 `$CSS`/`$CHART_JS` 与 `CSS`/`CHART_JS` 必须**逐字同步**，改一处就要改另一处。
+2. 界面只改 `chart_ui/` 共享文件。模板字段在两个生成器中都要提供，星期色值分别保留。
 3. `_smoke2.js` 的 DOM 桩是极简实现：JS 里用到新的 DOM API（如 `document.activeElement`）时，
    记得在测试桩里补上，否则测试会假失败/假通过。
 4. 图表数据来自 `input_count_raw.txt` + `input_count_raw.tmp`（当前分钟流水），两者都要读。

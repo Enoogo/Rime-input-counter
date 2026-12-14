@@ -11,6 +11,7 @@ const m = html.match(/<script>\s*\(function\(\)\{[\s\S]*?\}\)\(\);\s*<\/script>/
 const js = m[0].replace(/^<script>/, '').replace(/<\/script>$/, '');
 const rawM = html.match(/window\.MIN_RAW=(\[[\s\S]*?\]);/);
 const MIN_RAW = JSON.parse(rawM[1]);
+const WEEKDAY_COLORS = JSON.parse(html.match(/window\.WEEKDAY_COLORS=(\[[^\]]+\]);/)[1]);
 
 function el(id) {
   const listeners = {};
@@ -31,10 +32,10 @@ function el(id) {
 }
 const els = {};
 const ids = ['tt','minsvg','dagsvg','yaxL','yaxR','yaxL2','yaxR2','minDensityLabel','dDensityLabel',
-  'minScroll','dScroll','dateFix','bmInput','bmApply','dInput','dApply','mAvgChk','minThresh','minThHint',
+  'minScroll','dScroll','dHint','bmHint','dateFix','bmInput','bmApply','dInput','dApply','mAvgChk','minThresh','minThHint',
   'dAvgChk','dThresh','dThHint','minThMetric','dThMetric','klPanel','klPanelBody','klPanelTitle',
   'klPanelClose','klPanelHd','klPanelRz','s-min','s-dagg','mWdChk','dWdChk','hsvg','hBin','hApply',
-  'ttl','setPanel','setMask','setClose','cfgBw','cfgBwAuto','cfgThr','cfgThrAuto','cfgHist',
+  'ttl','setPanel','preferences','setOpen','save','cancel','capture','reset','message','toast','daily','setClose','cfgBw','cfgBwAuto','cfgThr','cfgThrAuto','cfgHist',
   'cfgHistAuto','cfgYHalf','cfgYStep'];
 ids.forEach(i => { els[i] = el(i); });
 els.minThresh.value = '0';   // 模拟 HTML 里的默认值（= 原「隐藏0值」默认勾选）
@@ -48,13 +49,33 @@ els.dThMetric.attrs['data-metric'] = 'words';
 els.minThMetric.textContent = '上屏字数';
 els.dThMetric.textContent = '上屏字数';
 
+// Mirror the native dialog and named form controls from the generated template.
+els.setPanel.showModal = () => { els.setPanel.open = true; };
+els.setPanel.close = () => { els.setPanel.open = false; };
+const fields = {};
+const formHtml = html.match(/<form id="preferences"[\s\S]*?<\/form>/)[0];
+for (const [tag] of formHtml.matchAll(/<input [^>]+>|<select [^>]+>[\s\S]*?<\/select>/g)) {
+  const attrs = Object.fromEntries([...tag.matchAll(/(\w+)="([^"]+)"/g)].map(m => [m[1],m[2]]));
+  const item = attrs.id ? (els[attrs.id] ||= el(attrs.id)) : el(attrs.name);
+  Object.assign(item, attrs);
+  item.checked = tag.includes(' checked');
+  if (tag.startsWith('<select')) {
+    item.options = [...tag.matchAll(/option value="(\w+)"/g)].map(m => ({value:m[1]}));
+    item.value = item.options[0].value;
+  }
+  if (attrs.type !== 'radio' || item.checked) fields[attrs.name] = item;
+}
+els.preferences.elements = Object.values(fields);
+els.preferences.elements.namedItem = name => fields[name];
 const docListeners = {};
 const sandbox = {
-  window: { MIN_RAW, addEventListener() {}, innerWidth: 1200, innerHeight: 800, console },
+  atob, TextDecoder,
+  window: { MIN_RAW, WEEKDAY_COLORS, CHART_CONFIG: '', addEventListener() {}, innerWidth: 1200, innerHeight: 800, console },
   document: {
     getElementById: id => els[id] || null,
     addEventListener(type, fn) { (docListeners[type] = docListeners[type] || []).push(fn); },
     querySelectorAll: () => [],
+    querySelector: () => null,
     createElement: () => el('tmp'),
     createTextNode: t => ({ text: t }),
     body: el('body'),
@@ -283,8 +304,7 @@ check('HTML 含指标切换按钮（默认上屏字数）', html.includes('id="m
   && html.includes('data-metric="words"') && html.includes('>上屏字数</button>'));
 check('HTML 含面板移动/缩放挂点', html.includes('id="klPanelHd"') && html.includes('id="klPanelRz"'));
 check('HTML 已无旧的隐藏0值勾选框', !html.includes('DropZero'));
-check('手柄斜线方向已顺时针转 90°（135deg）',
-  html.includes('linear-gradient(135deg') && !html.includes('linear-gradient(45deg'));
+check('缩放手柄使用 Material Symbols', html.includes('>drag_handle</i>'));
 check('滚动条整体位于手柄上方（正文底部留白 18px）',
   /\.klpanel-bd \{ padding: 12px 14px; margin-bottom: 18px;/.test(html));
 check('指标按钮样式存在', html.includes('.thr .thr-btn'));
@@ -310,7 +330,7 @@ els.bmInput.value = '1'; els.bmApply.dispatch('click');
 dls = dateLabelXs();
 check('组距 1（每天 0:00）日期标注不重叠', dls.length > 1 && noOverlap(dls));
 
-// 15. 星期底色：两个标签页共用一个开关（勾一个两个都勾），周日为每星期第一天，配色红橙黄绿青蓝紫
+// 15. 星期底色：两个标签页共用一个开关（勾一个两个都勾），周日为每星期第一天，两个生成器分别保留旧配色
 check('HTML 两个面板都有「星期底色」勾选框',
   html.includes('id="mWdChk"') && html.includes('id="dWdChk"'));
 const wdM = html.match(/window\.WEEKDAY=(\{[\s\S]*?\});/);
@@ -322,12 +342,13 @@ check('映射正确：0=周日 … 6=周六（与本地日历一致）', wdKeys.
   const d = new Date(+k.substr(0, 4), +k.substr(4, 2) - 1, +k.substr(6, 2));
   return WD[k] === d.getDay();
 }));
-// 现行配色（页面实际使用的 WD_FILL）：周日→周六 = 金 银 红 紫 蓝 绿 黑。
-// 注：README 里「红橙黄绿青蓝紫」是旧说法；产物里一直是下面这 7 个颜色，本测试按产物校验。
-const FILLS = ['rgba(255,215,0,0.10)', 'rgba(192,192,192,0.10)', 'rgba(188,39,49,0.10)',
-  'rgba(128,0,128,0.10)', 'rgba(65,105,225,0.10)', 'rgba(46,204,113,0.10)', 'rgba(0,0,0,0.10)'];
-check('配色表顺序为 金银红紫蓝绿黑（7 色）',
-  /rgba\(255,215,0[\s\S]*rgba\(192,192,192[\s\S]*rgba\(188,39,49[\s\S]*rgba\(128,0,128[\s\S]*rgba\(65,105,225[\s\S]*rgba\(46,204,113[\s\S]*rgba\(0,0,0/.test(js));
+// Match the actual WD_FILL values in the pre-md3-20261214 generators.
+const FILLS = html.includes('window.CHART_TOKEN="";') ?
+  ['rgba(255,215,0,0.10)', 'rgba(192,192,192,0.10)', 'rgba(188,39,49,0.10)',
+   'rgba(128,0,128,0.10)', 'rgba(65,105,225,0.10)', 'rgba(46,204,113,0.10)', 'rgba(0,0,0,0.10)'] :
+  ['rgba(255,255,0,0.10)', 'rgba(192,192,192,0)', 'rgba(255,0,0,0.10)',
+  'rgba(138,43,226,0.10)', 'rgba(30,144,225,0.10)', 'rgba(46,204,113,0.10)', 'rgba(0,0,0,0.05)'];
+check('星期底色七个色值保留', JSON.stringify(FILLS) === JSON.stringify(WEEKDAY_COLORS));
 
 // 默认勾选：开页就有底色
 els.bmInput.value = '1'; els.bmApply.dispatch('click');
@@ -346,9 +367,9 @@ const bands = [...els.minsvg.innerHTML.matchAll(/<rect [^>]*fill="rgba\([^)]*\)"
 const bandDays = new Set(MIN_RAW.map(r => r[0].substr(0, 8))).size;
 check('勾选后按自然日染色（按分钟聚合：一天一条底色带）', bands === bandDays);
 check('底色为半透明 rgba（alpha < 1）',
-  [...els.minsvg.innerHTML.matchAll(/fill="rgba\([^)]*,([\d.]+)\)"/g)].every(m => +m[1] > 0 && +m[1] < 1));
+  [...els.minsvg.innerHTML.matchAll(/fill="rgba\([^)]*,([\d.]+)\)"/g)].every(m => +m[1] >= 0 && +m[1] < 1));
 
-// 按天聚合：颜色必须严格按「周日红、周一橙…周六紫」对应
+// 按天聚合：颜色必须严格按「周日黄、周一透明…周六黑」对应
 els.dInput.value = '1'; els.dApply.dispatch('click');
 const dayKeys = [...new Set(MIN_RAW.map(r => r[0].substr(0, 8)))].sort();
 const day0 = new Date(+dayKeys[0].substr(0, 4), +dayKeys[0].substr(4, 2) - 1, +dayKeys[0].substr(6, 2));
@@ -385,7 +406,7 @@ els.bmInput.value = '1'; els.bmApply.dispatch('click');
 
 // 16. 频数分布直方图（「每日明细数据」上方）：上下分轴（上=字数、下=键数）
 check('HTML 在「每日明细数据」上方有直方图栏目',
-  html.includes('id="hsvg"') && html.indexOf('id="hsvg"') < html.indexOf('<summary>每日明细数据'));
+  html.includes('id="hsvg"') && html.indexOf('id="hsvg"') < html.indexOf('每日明细数据'));
 check('直方图有可调组距输入框 + 绘图按钮', html.includes('id="hBin"') && html.includes('id="hApply"'));
 els['s-min'].checked = true;                     // 直方图跟随当前标签页
 els.minThresh.value = '0'; els.minThresh.dispatch('input');
@@ -490,7 +511,7 @@ check('指标按钮为纯文字（无边框、无底色）',
   && /\.thr \.thr-btn \{[^}]*font: inherit/.test(html));
 check('指标按钮颜色=字色（蓝）/键色（橙）',
   /\.thr \.thr-btn \{[^}]*color: #2563eb/.test(html)
-  && /\.thr \.thr-btn\[data-metric="keys"\] \{ color: #f59e0b/.test(html));
+  && /\.thr \.thr-btn\[data-metric="keys"\] \{ color: #a85300/.test(html));
 
 // 19. 三组控件同一行、星期底色默认开、说明文字已删除、主题色占位符已替换
 check('「平均线/星期底色/隐藏…」在同一行（.opts）',
@@ -618,19 +639,25 @@ check('Esc 可关闭（含按天聚合打开的）面板与提示框',
 
 // 24. 设置面板：点左上角标题打开；三个输入框各自的滚轮增量 + 纵轴顶端行为
 check('HTML 有设置面板（标题可点 + 遮罩 + 三个数值框 + 两个单选）',
-  html.includes('id="ttl"') && html.includes('id="setPanel"') && html.includes('id="setMask"')
+  html.includes('id="ttl"') && html.includes('id="setPanel"') && html.includes('id="setOpen"')
   && html.includes('id="cfgBw"') && html.includes('id="cfgThr"') && html.includes('id="cfgHist"')
   && html.includes('id="cfgYHalf"') && html.includes('id="cfgYStep"'));
 check('设置默认值：组距 10、阈值自适应（且数值框被灰掉）、纵轴=减半',
   els.cfgBw.value === '10' && els.cfgHist.value === '10' && els.cfgThrAuto.checked === true
   && els.cfgThr.disabled === true && els.cfgYHalf.checked === true);
 els.ttl.dispatch('click');
-check('点标题打开设置面板', els.setPanel.className.indexOf('show') >= 0 && els.setMask.className.indexOf('show') >= 0);
+check('点标题打开设置面板', els.setPanel.open);
 els.setClose.dispatch('click');
-check('× 关闭设置面板', els.setPanel.className.indexOf('show') < 0 && els.setMask.className.indexOf('show') < 0);
-els.ttl.dispatch('click');
+check('× 关闭设置面板', !els.setPanel.open);
+els.setOpen.dispatch('click');
+check('右上角打开设置面板', els.setPanel.open);
+check('配置和设置表单的所有字段一致', (() => {
+  const yaml = fs.readFileSync(require('path').join(__dirname,'settings.example.yaml'), 'utf8');
+  const keys = [...yaml.matchAll(/^([a-z_]+):/gm)].map(m => m[1]);
+  return keys.length === 21 && keys.sort().join() === Object.keys(fields).sort().join();
+})());
 (docListeners['keydown'] || []).forEach(fn => fn({ key: 'Escape' }));
-check('Esc 关闭设置面板', els.setPanel.className.indexOf('show') < 0);
+check('Esc 关闭设置面板', !els.setPanel.open);
 
 // 24b. 折线图组距的滚轮：默认 ±10
 function wheelEl(el2, up) {
@@ -697,7 +724,7 @@ check('「下移一格」：点顶格 -> 它落到下面那一档（范围 ×1.2
   ytVal(els.yaxL, '1') === Math.round(topA / 0.8) && ytVal(els.yaxL, '0.8') === Math.round(topA));
 els.cfgYHalf.checked = true; els.cfgYHalf.dispatch('change');
 
-// 26. 布局：组距那一行进白卡片；标签页白底、只有左上/右上圆角、选中不变蓝
+// 26. 布局：组距那一行进白卡片；MD3 标签页与图标
 check('组距行与图表同在白卡片 .chartcard 里', (() => {
   const m = html.match(/<div class="chartcard">([\s\S]*?)<\/div>\s*<div class="opts">/);
   return !!m && m[1].includes('id="dInput"') && m[1].includes('id="dScroll"');
@@ -710,14 +737,9 @@ check('按分钟聚合面板同样（组距行 + 图表都在 .chartcard 内）'
   return card > 0 && seg.indexOf('id="bmInput"') > card
     && seg.indexOf('id="minScroll"') > seg.indexOf('id="bmInput"');
 })());
-check('标签页白底、不再用主题蓝', /\.tabbar label \{[^}]*background: #fff/.test(html)
-  && !/#s-dagg:checked ~ \.tabbar label\[for="s-dagg"\],[\s\S]{0,160}background: #2563eb/.test(html));
-check('标签页只有左上/右上圆角（两个挨在一起）',
-  /\.tabbar label:first-child \{ border-radius: 8px 0 0 0; \}/.test(html)
-  && /\.tabbar label:last-child \{ border-radius: 0 8px 0 0; \}/.test(html)
-  && /\.tabbar \{[^}]*gap: 0/.test(html));
-check('选中的标签页压住卡片顶边（连成一体）', /border-bottom-color: #fff/.test(html));
-
+check('选中的标签页有 MD3 指示条', html.includes('height: 3px; background: currentColor'));
+check('嵌入离线 Material Symbols 设置按钮', html.includes('data:font/woff2;base64,')
+  && html.includes('Material Symbols Rounded') && /id="setOpen"[^>]+><i[^>]+>settings<\/i>/.test(html));
 // 27. 分钟级数据按月分文件：页脚指向文件夹
 check('页脚写明「分钟级原始文件夹（每月一个 txt）」',
   html.includes('分钟级原始文件夹') && html.includes('input_count_raw（每月一个 txt）'));

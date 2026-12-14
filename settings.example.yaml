@@ -1,0 +1,33 @@
+# 复制为 settings.yaml 或直接在统计页面保存。使用 UTF-8，每行一个设置。
+# 按键时间戳，Lua 在约 5 秒内读取。关闭不会删除已有记录。
+keylog_timestamp: true
+
+# 默认视图 day / minute，组距分别为 1–365 天、1–1440 分钟。
+view: day
+day_width: 1
+minute_width: 1
+
+# 默认筛选指标 words / keys。隐藏小于等于阈值的点，-1 显示全部。
+day_metric: words
+day_words: 0
+day_keys: 0
+minute_metric: words
+minute_words: 0
+minute_keys: 0
+
+# 两个视图共用。直方图组距 0 自动，正整数为指定组距，最多 120 组。
+average: false
+weekday: true
+histogram_width: 0
+details_open: false
+
+# 滚轮增量为正整数。启用自适应时保留固定步长。
+width_step: 10
+width_auto: false
+threshold_step: 10
+threshold_auto: true
+histogram_step: 10
+histogram_auto: false
+
+# 点击纵轴顶端刻度后，该刻度移至一半高度 half 或下移一格 step。
+axis_top: half

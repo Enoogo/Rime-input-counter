@@ -1,29 +1,29 @@
-# ===== 个人统计数据（绝不入库） =====
-input_count.txt
-input_count_raw.txt
-input_count_raw.tmp
-
-# ===== 图表输出（含真实数据与本机路径） =====
-input_count_chart.html
-demo_chart.html
-
-# ===== 一次性报告 / 备份 =====
-SETUP_RESULT.txt
-FINALIZE_RESULT.txt
-REDEPLOY_RESULT.txt
+# Local statistics, live buffers, monthly archives and key logs
+input_count*.txt*
+input_count*.tmp*
+input_count_raw/
+keylog*/
 *.bak
+*.bak.*
+*.log
+python脚本备份/
 
-# ===== Python =====
+# Reports contain private counts, local paths or a local settings token
+*.html
+!chart_ui/template.html
+input_count*.png
+*_RESULT.txt
+.chart-test/
+
+# Machine-specific settings
+settings.yaml
+settings.yaml.*
+.chart-token
+
+# Python and editors
 __pycache__/
-*.pyc
-
-# ===== 编辑器 / 系统 =====
+*.py[cod]
 Thumbs.db
 Desktop.ini
 .vscode/
 .idea/
-keylog/ 
-keylog_ts/
-keylog_copies/
-input_count_raw/
-python�ű�����/
